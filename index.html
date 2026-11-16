@@ -61,6 +61,8 @@
     font-size: 32px; font-weight: 800; letter-spacing: 5px;
     font-variant-numeric: tabular-nums; margin: 4px 0 2px;
   }
+  /* Code d'un bocal chiffré (20 caractères) : plus petit, coupé aux tirets. */
+  .code.long { font-size: 22px; letter-spacing: 3px; overflow-wrap: anywhere; }
   .label { font-size: 13px; color: var(--muted); font-weight: 700; letter-spacing: .8px; }
   .btn {
     display: block; width: 100%; text-align: center; text-decoration: none;
@@ -133,17 +135,23 @@
 </main>
 <script>
   (function () {
+    // Bocal chiffré : le code (20 caractères, il porte la clé du bocal) est
+    // après # et n'est jamais envoyé à ce site. Bocal en clair : ?c= (10).
+    // Cette page ne transmet le code à personne.
     var params = new URLSearchParams(location.search);
-    var raw = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (raw.length !== 10) {
+    var hash = new URLSearchParams(location.hash.slice(1));
+    var raw = (hash.get('c') || params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (raw.length !== 10 && raw.length !== 20) {
       document.getElementById('invite').classList.add('hidden');
       document.getElementById('missing').classList.remove('hidden');
       return;
     }
-    var pretty = raw.slice(0, 5) + '-' + raw.slice(5);
+    var pretty = raw.match(/.{1,5}/g).join('-');
     document.getElementById('code').textContent = pretty;
+    if (raw.length === 20) document.getElementById('code').classList.add('long');
 
-    var fallback = location.origin + location.pathname + '?c=' + pretty + '&app=0';
+    var fallback = location.origin + location.pathname +
+      (raw.length === 20 ? '#c=' : '?c=') + pretty + '&app=0';
     var android = /android/i.test(navigator.userAgent);
     // Navigateur intégré à une autre app (scanner, Instagram, Gmail…) : il ne
     // sait pas ouvrir intent://, la redirection finirait sur une page d'erreur.
@@ -209,7 +217,7 @@
       }, 2000);
     });
 
-    if (android && !inApp && params.get('app') !== '0') {
+    if (android && !inApp && (hash.get('app') || params.get('app')) !== '0') {
       location.href = link;
     }
   })();
